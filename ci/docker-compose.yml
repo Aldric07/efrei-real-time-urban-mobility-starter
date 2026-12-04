@@ -1,0 +1,48 @@
+# Serveur CI (EC2 "ci-server") : Jenkins + SonarQube (+ sa base PostgreSQL).
+# Lancement : cd ci && docker compose up -d --build
+# Les secrets viennent de ci/.env (créé par setup-ci-server.sh, jamais commité).
+services:
+  jenkins:
+    build: ./jenkins
+    container_name: jenkins
+    restart: unless-stopped
+    ports: ["8080:8080"]
+    group_add: ["${DOCKER_GID}"]          # accès au Docker de l'hôte pour construire les images
+    volumes:
+      - jenkins_home:/var/jenkins_home
+      - /var/run/docker.sock:/var/run/docker.sock
+
+  sonarqube:
+    image: sonarqube:community
+    container_name: sonarqube
+    restart: unless-stopped
+    depends_on: [sonar-db]
+    ports: ["9000:9000"]
+    ulimits:                              # demandé par l'Elasticsearch interne de SonarQube
+      nofile: { soft: 131072, hard: 131072 }
+      nproc: 8192
+    environment:
+      SONAR_JDBC_URL: jdbc:postgresql://sonar-db:5432/sonar
+      SONAR_JDBC_USERNAME: sonar
+      SONAR_JDBC_PASSWORD: ${SONAR_DB_PASSWORD:?définir SONAR_DB_PASSWORD dans ci/.env}
+    volumes:
+      - sonar_data:/opt/sonarqube/data
+      - sonar_extensions:/opt/sonarqube/extensions
+      - sonar_logs:/opt/sonarqube/logs
+
+  sonar-db:
+    image: postgres:16
+    container_name: sonar-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: sonar
+      POSTGRES_PASSWORD: ${SONAR_DB_PASSWORD:?définir SONAR_DB_PASSWORD dans ci/.env}
+      POSTGRES_DB: sonar
+    volumes: [sonar_db:/var/lib/postgresql/data]
+
+volumes:
+  jenkins_home: {}
+  sonar_data: {}
+  sonar_extensions: {}
+  sonar_logs: {}
+  sonar_db: {}

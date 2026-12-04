@@ -31,9 +31,11 @@ async def lifespan(app: FastAPI):  # pragma: no cover - nécessite de vraies bas
     app.state.pg_pool = ConnectionPool(settings.postgres_dsn, min_size=1, max_size=5, open=True)
     app.state.cass_cluster = Cluster(settings.cassandra_hosts, port=settings.cassandra_port)
     app.state.cass_session = app.state.cass_cluster.connect(settings.cassandra_keyspace)
-    yield
-    app.state.pg_pool.close()
-    app.state.cass_cluster.shutdown()
+    try:
+        yield
+    finally:
+        app.state.pg_pool.close()
+        app.state.cass_cluster.shutdown()
 
 
 app = FastAPI(

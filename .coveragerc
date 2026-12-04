@@ -1,0 +1,11 @@
+# Configuration de la couverture (lue par pytest --cov)
+[run]
+# Code applicatif mesuré (les tests et le venv ne comptent pas)
+include =
+    backend/*
+    data_pipeline/*
+    frontend/*
+    starter/*
+omit = */__init__.py
+# Chemins relatifs dans coverage.xml : SonarQube les retrouve quel que soit le dossier de build
+relative_files = True

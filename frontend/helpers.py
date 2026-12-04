@@ -1,6 +1,7 @@
 """Fonctions sans interface (testables) utilisées par le dashboard."""
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
@@ -61,7 +62,7 @@ def format_timestamp(value: str | None) -> str:
 
 
 def format_number(value: Any, suffix: str = "") -> str:
-    if value is None or (isinstance(value, float) and value != value):  # None ou NaN
+    if value is None or (isinstance(value, float) and math.isnan(value)):
         return "n/d"
     if isinstance(value, float):
         return f"{value:.1f}{suffix}"
