@@ -18,7 +18,7 @@ pipeline {
         DOCKERHUB      = credentials('dockerhub')   // fournit DOCKERHUB_USR et DOCKERHUB_PSW (masqués)
         IMAGE_TAG      = "${env.BUILD_NUMBER}-${env.GIT_COMMIT?.take(7) ?: 'local'}"
         APP_IMAGES     = 'api:backend etl:data_pipeline dashboard:frontend'
-        APP_HOST       = 'APP_SERVER_PRIVATE_IP'   // IP privée de l'instance app-server
+        APP_HOST       = '172.31.11.166'   // IP privée de l'instance app-server
         APP_DIR        = '/opt/urban-mobility'
     }
 
