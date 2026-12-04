@@ -385,6 +385,52 @@
         },
         "overrides": []
       }
+    },
+    {
+      "id": 13,
+      "title": "Nœuds Cassandra actifs (sur 3)",
+      "type": "stat",
+      "gridPos": {
+        "x": 6,
+        "y": 18,
+        "w": 6,
+        "h": 5
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "expr": "count(time() - container_last_seen{name=~\"cassandra-[123]\"} < 30) or vector(0)",
+          "legendFormat": "",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 2
+              },
+              {
+                "color": "green",
+                "value": 3
+              }
+            ]
+          },
+          "min": 0,
+          "max": 3
+        },
+        "overrides": []
+      }
     }
   ]
 }

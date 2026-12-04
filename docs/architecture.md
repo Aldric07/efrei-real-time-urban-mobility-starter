@@ -86,11 +86,13 @@ Filtres communs : `battery_min`, `battery_max`, `range_min`, `range_max`, `avail
 
 ## 6. Monitoring
 
-Prometheus collecte l'API (requêtes HTTP, latence, erreurs 5xx, **état du pipeline** et **date de dernière collecte réussie**, via `backend/metrics.py`), cAdvisor (CPU et mémoire de chaque conteneur, état des services) et node-exporter (machine). Le dashboard Grafana « Urban Mobility – supervision » est provisionné automatiquement et affiche 12 panneaux.
+Prometheus collecte l'API (requêtes HTTP, latence, erreurs 5xx, **état du pipeline** et **date de dernière collecte réussie**, via `backend/metrics.py`), cAdvisor (CPU et mémoire de chaque conteneur, état des services) et node-exporter (machine). Le dashboard Grafana « Urban Mobility – supervision » est provisionné automatiquement et affiche 13 panneaux (dont « Nœuds Cassandra actifs (sur 3) »).
+
+**Dashboard métier et monitoring technique** : le dashboard Streamlit (port 8501) répond à la question « où sont les véhicules à batterie faible ? » (données métier, lues via l'API). Grafana (port 3000) répond à « le système fonctionne-t-il ? » (disponibilité, latence, erreurs, conteneurs, dernière collecte, nœuds Cassandra). Les deux sont indépendants.
 
 ## 7. Déploiement : Docker Compose et non Kubernetes
 
-Le déploiement est fait avec **Docker Compose sur AWS EC2**. L'enseignant a autorisé à ne pas utiliser Kubernetes, trop coûteux en ressources sur AWS (il faut notamment un cluster de plusieurs nœuds).
+Le déploiement est fait avec **Docker Compose sur AWS EC2**. L'enseignant a demandé de laisser de côté la partie Kubernetes, trop coûteuse en ressources sur AWS (écart par rapport au cahier des charges, à confirmer par écrit). Les manifestes du dossier `k8s/` ne sont donc pas déployés.
 
 Conséquences assumées : pas de réparation automatique multi-machines ni de mise à l'échelle horizontale. Les conteneurs redémarrent seuls (`restart: unless-stopped`) et le cluster Cassandra assure la tolérance de panne des données. Pour passer à Kubernetes, les images Docker et les variables d'environnement actuelles seraient réutilisées telles quelles.
 

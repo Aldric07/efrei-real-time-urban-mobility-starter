@@ -22,8 +22,8 @@ Format conseillé : enregistrement d'écran avec ta voix (OBS, ou Xbox Game Bar 
 | 4:15–5:30 | Dashboard | KPI, filtres (batterie < 20 %), graphiques, carte, clic sur un véhicule, historique | Les données viennent de l'API ; actualisation |
 | 5:30–6:30 | Tests et SonarQube | `pytest --cov`, tableau SonarQube (couverture, duplication, Quality Gate) | 117 tests, seuils 80 % / 3 %, exclusion justifiée de `starter/main.py` |
 | 6:30–8:00 | CI/CD | **Un `git push` en direct** (petit changement), puis les étapes Jenkins en vert, l'image sur Docker Hub | Tests → Sonar → Quality Gate → images → Docker Hub → déploiement SSH → vérification |
-| 8:00–9:00 | Cassandra : cohérence | `bash deploy/cassandra-consistency-test.sh` (ou la capture déjà prête) | RF = 3, ONE et QUORUM passent avec un nœud en panne, ALL échoue |
-| 9:00–9:40 | Monitoring | Grafana : disponibilité, requêtes, latence, erreurs, dernière collecte, conteneurs | Les indicateurs demandés et ce qu'ils disent de l'état du système |
+| 8:00–9:00 | Cassandra : cohérence | `bash deploy/cassandra-consistency-test.sh` (ou la capture déjà prête) | RF = 3 ; avec 1 nœud arrêté ONE et QUORUM passent, ALL échoue ; avec 2 nœuds arrêtés seul ONE passe ; convergence au retour du nœud |
+| 9:00–9:40 | Monitoring | Grafana : disponibilité, requêtes, latence, erreurs, dernière collecte, conteneurs, nœuds Cassandra actifs | Les indicateurs demandés et ce qu'ils disent de l'état du système |
 | 9:40–10:00 | Conclusion | Schéma d'architecture | Ce qui marche, la décision Docker Compose à la place de Kubernetes (accord de l'enseignant), limites et pistes |
 
 ## Conseils

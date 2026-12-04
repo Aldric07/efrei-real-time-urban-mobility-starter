@@ -39,6 +39,34 @@ bash deploy/cassandra-consistency-test.sh         # ONE / QUORUM / ALL
 
 Dashboard : `http://<IP_PUBLIQUE>:8501` — Grafana : `http://<IP_PUBLIQUE>:3000` (utilisateur `admin`).
 
+## Variables d'environnement
+
+| Variable | Rôle | Où elle est définie |
+|---|---|---|
+| `DOCKERHUB_USER` | compte Docker Hub des images (`dyyam`) | `.env` du serveur |
+| `IMAGE_TAG` | version déployée (`<n° build>-<commit>` ou `latest`) | passée par Jenkins |
+| `POSTGRES_PASSWORD` | mot de passe PostgreSQL | `.env` du serveur (jamais commité) |
+| `GRAFANA_ADMIN_PASSWORD` | mot de passe admin Grafana | `.env` du serveur |
+| `CASSANDRA_HOSTS` | nœuds Cassandra joints par l'API/ETL | compose |
+| `RUN_EVERY_SECONDS` | période de l'ETL (300 s) | compose |
+| `API_URL` | URL de l'API lue par le dashboard | compose |
+
+## Revenir à une version précédente (rollback)
+
+Chaque build publie une image `dyyam/urban-mobility-{api,etl,dashboard}:<n° build>-<commit>` sur Docker Hub (https://hub.docker.com/u/dyyam). Sur `app-server` :
+
+```bash
+cd /opt/urban-mobility
+IMAGE_TAG=12-abc1234 sudo -E docker compose -f docker-compose.prod.yml up -d   # exemple de tag précédent
+curl http://localhost:8000/api/health
+```
+
+Un build Jenkins plus ancien peut aussi être relancé (*Rebuild*).
+
+## Tests Cassandra (RF = 3, ONE / QUORUM / ALL)
+
+Protocole : `bash deploy/cassandra-consistency-test.sh` (depuis la racine du dépôt, sur app-server). Scénarios : 1 cluster sain, 2 un nœud arrêté, 3 retour du nœud, 4 deux nœuds arrêtés, 5 convergence après retour. Le rapport (commandes, niveau de cohérence, état des nœuds, résultat, interprétation) est écrit dans `docs/cassandra-tests-results.md`.
+
 ## Coûts
 
 Les instances sont arrêtées (*Arrêter*, pas *Résilier*) quand elles ne servent pas. Les données restent sur les volumes Docker et les conteneurs redémarrent seuls.

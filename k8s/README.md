@@ -8,3 +8,6 @@ Vous devez développer les éléments suivants :
 - déploiement et vérification sur Minikube.
 
 Les bases de données et les outils de monitoring peuvent être déployés selon l'architecture retenue et les ressources disponibles.
+
+---
+**Note du projet** : sur demande de l'enseignant, la partie Kubernetes n'a pas été déployée (coût en ressources sur AWS). Le déploiement est fait avec Docker Compose (voir `docs/deploiement.md` et `docs/architecture.md`, section 7).
