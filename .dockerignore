@@ -1,0 +1,20 @@
+# Rien de secret ni d'inutile dans les images
+.git
+.gitignore
+.env
+.env.*
+**/__pycache__
+**/*.pyc
+.pytest_cache
+.coverage
+htmlcov
+.venv
+venv
+tests
+docs
+k8s
+monitoring
+data
+*.md
+Jenkinsfile
+docker-compose*.yml

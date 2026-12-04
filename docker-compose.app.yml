@@ -1,0 +1,51 @@
+# Application complète en local : bases (docker-compose.yml) + API, ETL et dashboard.
+#   docker compose -f docker-compose.yml -f docker-compose.app.yml up -d --build
+# Dans le réseau Docker, les services se joignent par leur nom (postgres, cassandra, api)
+# et sur le port interne (5432), quel que soit le port publié sur ta machine.
+x-db-env: &db-env
+  POSTGRES_HOST: postgres
+  POSTGRES_PORT: "5432"
+  POSTGRES_USER: ${POSTGRES_USER:-mobility}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-devpass}
+  POSTGRES_DB: ${POSTGRES_DB:-mobility}
+  CASSANDRA_HOSTS: cassandra
+  CASSANDRA_PORT: "9042"
+  CASSANDRA_KEYSPACE: ${CASSANDRA_KEYSPACE:-mobility}
+  CASSANDRA_REPLICATION_FACTOR: ${CASSANDRA_REPLICATION_FACTOR:-1}
+
+services:
+  etl:
+    build: { context: ., dockerfile: data_pipeline/Dockerfile }
+    image: ${DOCKERHUB_USER:-local}/urban-mobility-etl:${IMAGE_TAG:-dev}
+    container_name: mobility-etl
+    environment:
+      <<: *db-env
+      RUN_EVERY_SECONDS: ${ETL_EVERY_SECONDS:-60}
+    depends_on:
+      postgres: { condition: service_healthy }
+      cassandra: { condition: service_healthy }
+    restart: unless-stopped
+
+  api:
+    build: { context: ., dockerfile: backend/Dockerfile }
+    image: ${DOCKERHUB_USER:-local}/urban-mobility-api:${IMAGE_TAG:-dev}
+    container_name: mobility-api
+    environment: *db-env
+    ports: ["8000:8000"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      cassandra: { condition: service_healthy }
+      etl: { condition: service_started }
+    # redémarre tant que le keyspace Cassandra n'existe pas encore (première collecte)
+    restart: unless-stopped
+
+  dashboard:
+    build: { context: ., dockerfile: frontend/Dockerfile }
+    image: ${DOCKERHUB_USER:-local}/urban-mobility-dashboard:${IMAGE_TAG:-dev}
+    container_name: mobility-dashboard
+    environment:
+      API_URL: http://api:8000
+    ports: ["8501:8501"]
+    depends_on:
+      api: { condition: service_started }
+    restart: unless-stopped
