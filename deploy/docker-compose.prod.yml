@@ -1,0 +1,168 @@
+# Application complète en production (app-server) : Docker Compose, sans Kubernetes.
+# Lancé par Jenkins (stage « Déploiement ») depuis /opt/urban-mobility :
+#   DOCKERHUB_USER=... IMAGE_TAG=... docker compose -f docker-compose.prod.yml up -d
+# Les secrets sont lus dans /opt/urban-mobility/.env (créé par deploy/setup-app-server.sh, jamais commité).
+
+x-app-env: &app-env
+  POSTGRES_HOST: postgres
+  POSTGRES_PORT: "5432"
+  POSTGRES_USER: ${POSTGRES_USER:-mobility}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?définir POSTGRES_PASSWORD dans .env}
+  POSTGRES_DB: ${POSTGRES_DB:-mobility}
+  CASSANDRA_HOSTS: cassandra-1,cassandra-2,cassandra-3
+  CASSANDRA_PORT: "9042"
+  CASSANDRA_KEYSPACE: mobility
+  CASSANDRA_REPLICATION_FACTOR: "3"
+
+x-cassandra: &cassandra
+  image: cassandra:4.1
+  restart: unless-stopped
+  environment: &cassandra-env
+    CLUSTER_NAME: urban-mobility
+    CASSANDRA_CLUSTER_NAME: urban-mobility
+    CASSANDRA_DC: dc1
+    CASSANDRA_RACK: rack1
+    CASSANDRA_ENDPOINT_SNITCH: GossipingPropertyFileSnitch
+    CASSANDRA_SEEDS: cassandra-1
+    MAX_HEAP_SIZE: 512M
+    HEAP_NEWSIZE: 128M
+  healthcheck:
+    test: ["CMD-SHELL", "cqlsh -e 'describe keyspaces' || exit 1"]
+    interval: 15s
+    timeout: 10s
+    retries: 30
+    start_period: 60s
+
+services:
+  # ---------------------------------------------------------------- données
+  postgres:
+    image: postgres:16
+    container_name: postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-mobility}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?définir POSTGRES_PASSWORD dans .env}
+      POSTGRES_DB: ${POSTGRES_DB:-mobility}
+    volumes: [pg_data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER}"]
+      interval: 5s
+      retries: 10
+
+  # Cluster Cassandra de 3 nœuds (RF = 3). Les nœuds démarrent l'un après l'autre.
+  cassandra-1:
+    <<: *cassandra
+    container_name: cassandra-1
+    volumes: [cass1_data:/var/lib/cassandra]
+
+  cassandra-2:
+    <<: *cassandra
+    container_name: cassandra-2
+    volumes: [cass2_data:/var/lib/cassandra]
+    depends_on:
+      cassandra-1: { condition: service_healthy }
+
+  cassandra-3:
+    <<: *cassandra
+    container_name: cassandra-3
+    volumes: [cass3_data:/var/lib/cassandra]
+    depends_on:
+      cassandra-2: { condition: service_healthy }
+
+  # Tâche unique : crée le keyspace avec 3 réplicas dans le datacenter dc1
+  cassandra-init:
+    image: cassandra:4.1
+    container_name: cassandra-init
+    restart: "no"
+    depends_on:
+      cassandra-3: { condition: service_healthy }
+    entrypoint: ["cqlsh", "cassandra-1", "-e",
+      "CREATE KEYSPACE IF NOT EXISTS mobility WITH replication = {'class': 'NetworkTopologyStrategy', 'dc1': 3};"]
+
+  # ------------------------------------------------------------ application
+  etl:
+    image: ${DOCKERHUB_USER:?définir DOCKERHUB_USER}/urban-mobility-etl:${IMAGE_TAG:-latest}
+    container_name: etl
+    restart: unless-stopped
+    environment:
+      <<: *app-env
+      RUN_EVERY_SECONDS: "300"
+    depends_on:
+      postgres: { condition: service_healthy }
+      cassandra-init: { condition: service_completed_successfully }
+
+  api:
+    image: ${DOCKERHUB_USER}/urban-mobility-api:${IMAGE_TAG:-latest}
+    container_name: api
+    restart: unless-stopped
+    environment: *app-env
+    ports: ["8000:8000"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      cassandra-init: { condition: service_completed_successfully }
+      etl: { condition: service_started }
+
+  dashboard:
+    image: ${DOCKERHUB_USER}/urban-mobility-dashboard:${IMAGE_TAG:-latest}
+    container_name: dashboard
+    restart: unless-stopped
+    environment:
+      API_URL: http://api:8000
+    ports: ["8501:8501"]
+    depends_on:
+      api: { condition: service_started }
+
+  # ------------------------------------------------------------- monitoring
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    container_name: prometheus
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=7d
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prom_data:/prometheus
+    ports: ["127.0.0.1:9090:9090"]   # accessible seulement depuis le serveur (tunnel SSH)
+
+  grafana:
+    image: grafana/grafana:11.3.0
+    container_name: grafana
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?définir GRAFANA_ADMIN_PASSWORD dans .env}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports: ["3000:3000"]
+    depends_on: [prometheus]
+
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:v0.49.1
+    container_name: cadvisor
+    restart: unless-stopped
+    privileged: true
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+
+  node-exporter:
+    image: prom/node-exporter:v1.8.2
+    container_name: node-exporter
+    restart: unless-stopped
+    pid: host
+    volumes: ["/:/host:ro,rslave"]
+    command: ["--path.rootfs=/host"]
+
+volumes:
+  pg_data: {}
+  cass1_data: {}
+  cass2_data: {}
+  cass3_data: {}
+  prom_data: {}
+  grafana_data: {}

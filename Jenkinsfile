@@ -3,6 +3,7 @@
 //   - serveur SonarQube nommé "sonarqube" (Manage Jenkins > System)
 //   - outil "sonar-scanner" (Manage Jenkins > Tools, installation automatique)
 //   - credential "dockerhub" (Username with password : ton identifiant + un token Docker Hub)
+//   - credential "app-server-ssh" (SSH Username with private key : utilisateur ubuntu + clé de déploiement)
 pipeline {
     agent any
 
@@ -17,6 +18,8 @@ pipeline {
         DOCKERHUB      = credentials('dockerhub')   // fournit DOCKERHUB_USR et DOCKERHUB_PSW (masqués)
         IMAGE_TAG      = "${env.BUILD_NUMBER}-${env.GIT_COMMIT?.take(7) ?: 'local'}"
         APP_IMAGES     = 'api:backend etl:data_pipeline dashboard:frontend'
+        APP_HOST       = 'APP_SERVER_PRIVATE_IP'   // IP privée de l'instance app-server
+        APP_DIR        = '/opt/urban-mobility'
     }
 
     stages {
@@ -94,6 +97,32 @@ pipeline {
             }
             post {
                 always { sh 'docker logout || true' }
+            }
+        }
+
+        stage('Déploiement app-server') {
+            steps {
+                sshagent(credentials: ['app-server-ssh']) {
+                    sh '''
+                        OPTS="-o StrictHostKeyChecking=accept-new -o ConnectTimeout=20"
+                        scp $OPTS -r deploy/docker-compose.prod.yml monitoring ubuntu@$APP_HOST:$APP_DIR/
+                        ssh $OPTS ubuntu@$APP_HOST "cd $APP_DIR && \\
+                            DOCKERHUB_USER=$DOCKERHUB_USR IMAGE_TAG=$IMAGE_TAG docker compose -f docker-compose.prod.yml pull api etl dashboard && \\
+                            DOCKERHUB_USER=$DOCKERHUB_USR IMAGE_TAG=$IMAGE_TAG docker compose -f docker-compose.prod.yml up -d --remove-orphans"
+                    '''
+                }
+            }
+        }
+
+        stage('Vérification du déploiement') {
+            steps {
+                sshagent(credentials: ['app-server-ssh']) {
+                    sh '''
+                        OPTS="-o StrictHostKeyChecking=accept-new -o ConnectTimeout=20"
+                        ssh $OPTS ubuntu@$APP_HOST \\
+                            "curl -fsS --retry 30 --retry-delay 10 --retry-connrefused --retry-all-errors http://localhost:8000/api/health"
+                    '''
+                }
             }
         }
     }

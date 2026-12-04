@@ -13,9 +13,11 @@ from typing import Annotated, Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
+from prometheus_client import REGISTRY
 from prometheus_fastapi_instrumentator import Instrumentator
 
 from backend import repository as repo
+from backend.metrics import PipelineCollector
 from backend.schemas import Bin, Health, HistoryPoint, Ingestion, Kpis, StatusCount, Vehicle, Weather
 from data_pipeline.config import Settings
 
@@ -45,6 +47,7 @@ app = FastAPI(
     lifespan=lifespan,
 )
 Instrumentator().instrument(app).expose(app, endpoint="/metrics", include_in_schema=False)
+REGISTRY.register(PipelineCollector(lambda: app.state.pg_pool))
 
 
 def get_pg(request: Request):  # pragma: no cover - remplacé dans les tests
