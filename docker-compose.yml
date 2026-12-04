@@ -1,0 +1,34 @@
+# Bases de données pour le développement local (un seul nœud Cassandra).
+# La version de production (3 nœuds Cassandra) sera dans docker-compose.prod.yml.
+services:
+  postgres:
+    image: postgres:16
+    container_name: mobility-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-mobility}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-devpass}
+      POSTGRES_DB: ${POSTGRES_DB:-mobility}
+    ports: ["5433:5432"]
+    volumes: [pg_dev_data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER}"]
+      interval: 5s
+      retries: 10
+
+  cassandra:
+    image: cassandra:4.1
+    container_name: mobility-cassandra
+    environment:
+      MAX_HEAP_SIZE: 512M
+      HEAP_NEWSIZE: 128M
+    ports: ["9042:9042"]
+    volumes: [cass_dev_data:/var/lib/cassandra]
+    healthcheck:
+      test: ["CMD-SHELL", "cqlsh -e 'describe keyspaces' || exit 1"]
+      interval: 15s
+      retries: 20
+      start_period: 60s
+
+volumes:
+  pg_dev_data: {}
+  cass_dev_data: {}
