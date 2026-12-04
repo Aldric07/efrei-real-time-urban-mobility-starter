@@ -7,7 +7,7 @@ Plateforme de supervision de la flotte de trottinettes et vélos électriques **
 > Le sujet d'origine (starter kit) est conservé dans `starter/`. Le détail des choix techniques est dans [`docs/architecture.md`](docs/architecture.md), le déploiement dans [`docs/deploiement.md`](docs/deploiement.md).
 
 ## Architecture en bref
-
+  
 ```mermaid
 flowchart LR
   Dott[Dott GBFS] --> ETL
